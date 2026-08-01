@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "devices": [
+    {
+      "id": "dev-example-mqtt",
+      "label": "Contoh Device MQTT",
+      "protocol": "mqtt",
+      "tags": ["contoh"],
+      "mqtt": {
+        "brokerUrl": "mqtt://your-broker-host.example.com:1883",
+        "username": "PASTE_DEVICE_MQTT_USERNAME_HERE",
+        "password": "PASTE_DEVICE_MQTT_PASSWORD_HERE",
+        "topic": "PASTE_DEVICE_PUBLISH_TOPIC_HERE",
+        "qos": 1
+      },
+      "http": null,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "dev-example-http",
+      "label": "Contoh Device HTTP",
+      "protocol": "http",
+      "tags": ["contoh"],
+      "mqtt": null,
+      "http": {
+        "ingestUrl": "https://your-api-host.example.com/api/v1/ingest",
+        "accessKey": "PASTE_DEVICE_ACCESS_KEY_HERE"
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

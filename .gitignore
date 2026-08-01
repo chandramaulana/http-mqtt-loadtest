@@ -1,0 +1,6 @@
+node_modules/
+devices.json
+reports/*.json
+web/dist/
+web/node_modules/
+*.log

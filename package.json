@@ -1,0 +1,26 @@
+{
+  "name": "http-mqtt-load-tester",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dashboard load test HTTP/MQTT — multi-device, trend report, export hasil.",
+  "scripts": {
+    "server": "node server/index.mjs",
+    "web:dev": "npm run dev --prefix web",
+    "web:build": "npm run build --prefix web",
+    "dev": "concurrently -n server,web -c blue,green \"node server/index.mjs\" \"npm run web:dev\"",
+    "build": "npm run web:build",
+    "start": "npm run build && node server/index.mjs",
+    "gen": "node scripts/generate-devices.mjs"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.4",
+    "express": "^4.21.2",
+    "ws": "^8.18.0",
+    "undici": "^6.21.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
