@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
-import { DEVICES_FILE, DEVICES_EXAMPLE_FILE } from "../config/paths.mjs";
+import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync } from "node:fs";
+import { DEVICES_FILE, DEVICES_EXAMPLE_FILE, DATA_DIR } from "../config/paths.mjs";
 import { shortId } from "../lib/idgen.mjs";
 
 function load() {
@@ -12,6 +12,9 @@ function load() {
 }
 
 function save(data) {
+  // On a fresh container the data volume is an empty mount, so ensure the
+  // directory exists before the write-then-rename.
+  mkdirSync(DATA_DIR, { recursive: true });
   const tmpFile = `${DEVICES_FILE}.tmp`;
   writeFileSync(tmpFile, JSON.stringify(data, null, 2), "utf8");
   renameSync(tmpFile, DEVICES_FILE);

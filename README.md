@@ -5,7 +5,148 @@ dan/atau **MQTT**: kelola banyak device, atur rate per-device, jalankan test dan
 pantau hasilnya **real-time**, lalu simpan & download laporannya. Lihat
 [PRD.md](PRD.md) untuk requirement lengkap dan konteks arsitektur.
 
-## Instalasi (dua langkah — backend & frontend punya `package.json` sendiri)
+## Menjalankan dari private registry (VM Ubuntu)
+
+Image sudah tersedia di private registry, jadi **tidak perlu build di VM sama
+sekali** — cukup pull dan jalankan.
+
+### 1. Daftarkan registry sebagai insecure (sekali saja)
+
+Registry berjalan di HTTP biasa, sehingga Docker perlu diberi tahu:
+
+```bash
+sudo mkdir -p /etc/docker
+sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
+{
+  "insecure-registries": ["36.92.47.218:7450"]
+}
+EOF
+sudo systemctl restart docker
+```
+
+> Jika `/etc/docker/daemon.json` sudah ada isinya, jangan ditimpa — tambahkan
+> saja key `insecure-registries` ke dalam JSON yang ada.
+
+### 2. Login, pull, jalankan
+
+```bash
+docker login 36.92.47.218:7450 -u chandra
+docker pull 36.92.47.218:7450/http-mqtt-loadtest:1.0.0
+
+docker run -d --name loadtest \
+  -p 8787:8787 \
+  -v loadtest-data:/data \
+  --ulimit nofile=65536:65536 \
+  --restart unless-stopped \
+  36.92.47.218:7450/http-mqtt-loadtest:1.0.0
+```
+
+Buka **http://\<ip-vm\>:8787**.
+
+### 3. Cek berjalan
+
+```bash
+docker ps                                  # STATUS harus "healthy"
+curl http://127.0.0.1:8787/api/health      # -> {"ok":true}
+docker logs -f loadtest
+```
+
+Jika port 8787 diblokir firewall VM:
+
+```bash
+sudo ufw allow 8787/tcp
+```
+
+### Update ke versi baru
+
+```bash
+docker pull 36.92.47.218:7450/http-mqtt-loadtest:latest
+docker rm -f loadtest
+# lalu jalankan ulang perintah `docker run` di atas
+```
+
+Data di volume `loadtest-data` tetap aman melewati proses ini.
+
+## Build image sendiri
+
+Kalau ingin build ulang dari source (mis. setelah mengubah kode):
+
+```bash
+docker build -t http-mqtt-loadtest .
+docker run -d --name loadtest \
+  -p 8787:8787 -v loadtest-data:/data \
+  --ulimit nofile=65536:65536 --restart unless-stopped \
+  http-mqtt-loadtest
+```
+
+Push ke private registry:
+
+```bash
+docker tag http-mqtt-loadtest 36.92.47.218:7450/http-mqtt-loadtest:1.0.1
+docker push 36.92.47.218:7450/http-mqtt-loadtest:1.0.1
+```
+
+Atau dengan compose (`docker compose up -d --build`) — lihat
+[docker-compose.yml](docker-compose.yml).
+
+### Kenapa build di host gagal
+
+Jika di server muncul:
+
+```
+Error: Cannot find module @rollup/rollup-linux-x64-gnu
+[cause]: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.32' not found
+```
+
+Ini **bukan** bug npm seperti yang disarankan pesan errornya — `npm i` ulang tidak
+menolong. Binary native Rollup butuh **glibc ≥ 2.32**, sedangkan Ubuntu 20.04
+hanya punya 2.31. Build di dalam Docker menyelesaikan ini karena image
+`node:22-bookworm-slim` sudah membawa glibc yang sesuai.
+
+### Data & volume
+
+Device dan report disimpan di volume `/data`, jadi **aman saat container
+di-replace atau image di-rebuild**:
+
+```
+/data/devices.json    kredensial device
+/data/reports/*.json  hasil setiap run
+```
+
+Untuk memakai folder host (lebih mudah di-backup), ganti volume-nya:
+
+```bash
+mkdir -p ~/loadtest-data && sudo chown -R 1000:1000 ~/loadtest-data
+docker run -d --name loadtest -p 8787:8787 \
+  -v ~/loadtest-data:/data http-mqtt-loadtest
+```
+
+> Container berjalan sebagai user non-root `node` (uid 1000), jadi folder host
+> perlu dimiliki uid tersebut agar bisa ditulis.
+
+### Operasi umum
+
+```bash
+docker logs -f loadtest         # lihat log
+docker restart loadtest         # restart
+docker exec -it loadtest sh     # masuk ke container
+docker rm -f loadtest           # hapus container (data di volume tetap aman)
+```
+
+Ubah port host, mis. ke 9000: `-p 9000:8787`.
+
+Untuk beban sangat besar, tambahkan env var tuning (lihat
+[Tuning throughput](#tuning-throughput)):
+
+```bash
+docker run -d --name loadtest -p 8787:8787 -v loadtest-data:/data \
+  -e LT_HTTP_CONNECTIONS=1024 -e LT_HTTP_PIPELINING=8 \
+  --ulimit nofile=65536:65536 http-mqtt-loadtest
+```
+
+## Instalasi manual (development di mesin lokal)
+
+Butuh **Node.js ≥ 20**. Backend & frontend punya `package.json` sendiri:
 
 ```bash
 npm install                 # dependency backend (Express, ws, mqtt, undici, zod)
@@ -135,6 +276,8 @@ Beberapa env var untuk beban besar:
 
 | Env var | Default | Fungsi |
 | --- | --- | --- |
+| `PORT` | `8787` | Port HTTP server. |
+| `LT_DATA_DIR` | root project | Lokasi `devices.json` + `reports/`. Di Docker di-set ke `/data`. |
 | `LT_HTTP_CONNECTIONS` | `512` | Jumlah koneksi pool per origin HTTP. |
 | `LT_HTTP_PIPELINING` | `4` | Request outstanding per koneksi. Set `1` bila target bermasalah dengan pipelining. |
 

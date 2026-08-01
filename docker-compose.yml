@@ -1,0 +1,29 @@
+services:
+  loadtest:
+    # Pulls from the private registry by default. To build from source instead,
+    # run `docker compose up -d --build` — the `build` section takes over and
+    # the resulting image is tagged with the name below.
+    image: 36.92.47.218:7450/http-mqtt-loadtest:1.0.0
+    build: .
+    container_name: loadtest
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      # Devices and reports persist here, outside the container lifecycle.
+      - loadtest-data:/data
+    environment:
+      PORT: 8787
+      LT_DATA_DIR: /data
+      # Raise these when driving very high message rates; see README.
+      LT_HTTP_CONNECTIONS: 512
+      LT_HTTP_PIPELINING: 4
+    # A load generator opens many sockets at once; the default 1024 limit is the
+    # usual cause of spurious EMFILE errors partway through a large run.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+volumes:
+  loadtest-data:

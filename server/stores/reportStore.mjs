@@ -1,8 +1,11 @@
-import { readFileSync, writeFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, unlinkSync, existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { REPORTS_DIR } from "../config/paths.mjs";
 
 export function saveReport(report) {
+  // The directory is gitignored and absent in a fresh checkout or container
+  // image, so create it on demand rather than losing the finished run.
+  mkdirSync(REPORTS_DIR, { recursive: true });
   const file = resolve(REPORTS_DIR, `${report.runId}.json`);
   writeFileSync(file, JSON.stringify(report, null, 2), "utf8");
   return file;
